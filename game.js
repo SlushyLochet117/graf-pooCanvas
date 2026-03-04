@@ -2,20 +2,23 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// Clase Ball (Pelota)
+// ==========================
+// Clase Ball
+// ==========================
 class Ball {
-    constructor(x, y, radius, speedX, speedY) {
+    constructor(x, y, radius, speedX, speedY, color) {
         this.x = x;
         this.y = y;
         this.radius = radius;
         this.speedX = speedX;
         this.speedY = speedY;
+        this.color = color;
     }
 
     draw() {
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fillStyle = 'white';
+        ctx.fillStyle = this.color;
         ctx.fill();
         ctx.closePath();
     }
@@ -24,122 +27,179 @@ class Ball {
         this.x += this.speedX;
         this.y += this.speedY;
 
-        // ColisiÃ³n con la parte superior e inferior
+        // Rebote arriba y abajo
         if (this.y - this.radius <= 0 || this.y + this.radius >= canvas.height) {
-            this.speedY = -this.speedY;
+            this.speedY *= -1;
         }
     }
 
     reset() {
         this.x = canvas.width / 2;
         this.y = canvas.height / 2;
-        this.speedX = -this.speedX; // Cambia direcciÃ³n al resetear
+
+        this.speedX = (Math.random() > 0.5 ? 1 : -1) * Math.abs(this.speedX);
+        this.speedY = (Math.random() > 0.5 ? 1 : -1) * Math.abs(this.speedY);
     }
 }
 
-// Clase Paddle (Paleta)
+// ==========================
+// Clase Paddle
+// ==========================
 class Paddle {
-    constructor(x, y, width, height, isPlayerControlled = false) {
+    constructor(x, y, width, height, color, isPlayer = false) {
         this.x = x;
         this.y = y;
         this.width = width;
         this.height = height;
-        this.isPlayerControlled = isPlayerControlled;
-        this.speed = 5;
+        this.color = color;
+        this.speed = 6;
+        this.isPlayer = isPlayer;
     }
 
     draw() {
-        ctx.fillStyle = 'white';
+        ctx.fillStyle = this.color;
         ctx.fillRect(this.x, this.y, this.width, this.height);
     }
 
     move(direction) {
-        if (direction === 'up' && this.y > 0) {
+        if (direction === "up" && this.y > 0) {
             this.y -= this.speed;
-        } else if (direction === 'down' && this.y + this.height < canvas.height) {
+        } else if (direction === "down" && this.y + this.height < canvas.height) {
             this.y += this.speed;
         }
     }
 
-    // Movimiento de la paleta automÃ¡tica (IA)
     autoMove(ball) {
-        if (ball.y < this.y + this.height / 2) {
+        if (ball.y < this.y + this.height / 2 && this.y > 0) {
             this.y -= this.speed;
-        } else if (ball.y > this.y + this.height / 2) {
+        } else if (ball.y > this.y + this.height / 2 && this.y + this.height < canvas.height) {
             this.y += this.speed;
         }
     }
 }
 
-// Clase Game (Controla el juego)
+// ==========================
+// Clase Game
+// ==========================
 class Game {
     constructor() {
-        this.ball = new Ball(canvas.width / 2, canvas.height / 2, 10, 4, 4);
-        this.paddle1 = new Paddle(0, canvas.height / 2 - 50, 10, 100, true); // jugador
-        this.paddle2 = new Paddle(canvas.width - 10, canvas.height / 2 - 50, 10, 100); // CPU
-        this.keys = {}; // Para capturar las teclas
+
+        // 🔥 5 pelotas diferentes
+        this.balls = [
+            new Ball(canvas.width/2, canvas.height/2, 8, 3, 3, "red"),
+            new Ball(canvas.width/2, canvas.height/2, 12, -4, 3, "blue"),
+            new Ball(canvas.width/2, canvas.height/2, 6, 5, -2, "yellow"),
+            new Ball(canvas.width/2, canvas.height/2, 15, -2, 4, "green"),
+            new Ball(canvas.width/2, canvas.height/2, 10, 4, -4, "purple")
+        ];
+
+        // 🔥 Jugador (DOBLE ALTURA)
+        this.player = new Paddle(
+            10,
+            canvas.height / 2 - 100,
+            15,
+            200, // doble tamaño
+            "cyan",
+            true
+        );
+
+        // 🔥 CPU
+        this.cpu = new Paddle(
+            canvas.width - 25,
+            canvas.height / 2 - 50,
+            15,
+            100,
+            "orange"
+        );
+
+        this.keys = {};
     }
 
     draw() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        this.ball.draw();
-        this.paddle1.draw();
-        this.paddle2.draw();
+
+        // Línea central
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, 0);
+        ctx.lineTo(canvas.width / 2, canvas.height);
+        ctx.strokeStyle = "white";
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        this.balls.forEach(ball => ball.draw());
+        this.player.draw();
+        this.cpu.draw();
     }
 
     update() {
-        this.ball.move();
 
-        // Movimiento de la paleta 1 (Jugador) controlado por teclas
-        if (this.keys['ArrowUp']) {
-            this.paddle1.move('up');
+        // Movimiento jugador
+        if (this.keys["ArrowUp"]) {
+            this.player.move("up");
         }
-        if (this.keys['ArrowDown']) {
-            this.paddle1.move('down');
-        }
-
-        // Movimiento de la paleta 2 (Controlada por IA)
-        this.paddle2.autoMove(this.ball);
-
-        // Colisiones con las paletas
-        if (this.ball.x - this.ball.radius <= this.paddle1.x + this.paddle1.width &&
-            this.ball.y >= this.paddle1.y && this.ball.y <= this.paddle1.y + this.paddle1.height) {
-            this.ball.speedX = -this.ball.speedX;
+        if (this.keys["ArrowDown"]) {
+            this.player.move("down");
         }
 
-        if (this.ball.x + this.ball.radius >= this.paddle2.x &&
-            this.ball.y >= this.paddle2.y && this.ball.y <= this.paddle2.y + this.paddle2.height) {
-            this.ball.speedX = -this.ball.speedX;
-        }
+        // IA sigue la primera pelota
+        this.cpu.autoMove(this.balls[0]);
 
-        // Detectar cuando la pelota sale de los bordes (punto marcado)
-        if (this.ball.x - this.ball.radius <= 0 || this.ball.x + this.ball.radius >= canvas.width) {
-            this.ball.reset();
-        }
+        this.balls.forEach(ball => {
+
+            ball.move();
+
+            // Colisión jugador
+            if (
+                ball.x - ball.radius <= this.player.x + this.player.width &&
+                ball.y >= this.player.y &&
+                ball.y <= this.player.y + this.player.height
+            ) {
+                ball.speedX *= -1;
+            }
+
+            // Colisión CPU
+            if (
+                ball.x + ball.radius >= this.cpu.x &&
+                ball.y >= this.cpu.y &&
+                ball.y <= this.cpu.y + this.cpu.height
+            ) {
+                ball.speedX *= -1;
+            }
+
+            // Reset si sale
+            if (
+                ball.x - ball.radius <= 0 ||
+                ball.x + ball.radius >= canvas.width
+            ) {
+                ball.reset();
+            }
+        });
     }
 
-    // Captura de teclas para el control de la paleta
     handleInput() {
-        window.addEventListener('keydown', (event) => {
-            this.keys[event.key] = true;
+        window.addEventListener("keydown", (e) => {
+            this.keys[e.key] = true;
         });
 
-        window.addEventListener('keyup', (event) => {
-            this.keys[event.key] = false;
+        window.addEventListener("keyup", (e) => {
+            this.keys[e.key] = false;
         });
     }
 
     run() {
         this.handleInput();
-        const gameLoop = () => {
+
+        const loop = () => {
             this.update();
             this.draw();
-            requestAnimationFrame(gameLoop);
+            requestAnimationFrame(loop);
         };
-        gameLoop();
+
+        loop();
     }
 }
 
-// Crear instancia del juego y ejecutarlo
+// Iniciar juego
 const game = new Game();
 game.run();
